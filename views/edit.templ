@@ -1,0 +1,95 @@
+package views
+
+import (
+	"fmt"
+	"strconv"
+
+	"go-test/internal/store"
+)
+
+func formatPrice(cents int) string {
+	return fmt.Sprintf("%d.%02d", cents/100, cents%100)
+}
+
+templ Edit(lobbyID string, items []*store.Item, open bool) {
+	@Layout("Edit receipt") {
+		<div class="flex items-start justify-between mb-2">
+			<h1 class="text-2xl font-bold">Review the items</h1>
+			if open {
+				<a href={ templ.SafeURL("/lobby/" + lobbyID) } class="text-sm text-indigo-600 hover:underline">← Back to lobby</a>
+			}
+		</div>
+		if open {
+			<p class="text-slate-600 mb-4">Lobby is live. Edits will push to everyone in real time.</p>
+		} else {
+			<p class="text-slate-600 mb-4">Fix any OCR mistakes. Price is per unit. When you're happy, open the lobby.</p>
+		}
+		<div id="item-rows" class="space-y-2">
+			for _, it := range items {
+				@EditRow(lobbyID, it)
+			}
+		</div>
+		<button
+			class="mt-4 text-sm text-indigo-600 hover:underline"
+			hx-post={ "/lobby/" + lobbyID + "/items" }
+			hx-target="#item-rows"
+			hx-swap="beforeend"
+		>
+			+ Add item
+		</button>
+		if !open {
+			<form action={ templ.SafeURL("/lobby/" + lobbyID + "/open") } method="post" class="mt-8">
+				<button class="bg-emerald-600 text-white px-4 py-2 rounded hover:bg-emerald-700">
+					Open lobby
+				</button>
+			</form>
+		}
+	}
+}
+
+templ EditRow(lobbyID string, it *store.Item) {
+	<div id={ "row-" + it.ID } class="flex gap-2 items-center bg-white p-3 rounded border border-slate-200">
+		<input
+			name="name"
+			value={ it.Name }
+			class="flex-1 border border-slate-300 rounded px-2 py-1"
+			hx-patch={ "/lobby/" + lobbyID + "/items/" + it.ID }
+			hx-trigger="change"
+			hx-target={ "#row-" + it.ID }
+			hx-swap="outerHTML"
+			hx-include={ "closest div" }
+		/>
+		<label class="text-xs text-slate-500">qty</label>
+		<input
+			name="quantity"
+			type="number"
+			min="1"
+			value={ strconv.Itoa(it.Quantity) }
+			class="w-16 border border-slate-300 rounded px-2 py-1 text-right"
+			hx-patch={ "/lobby/" + lobbyID + "/items/" + it.ID }
+			hx-trigger="change"
+			hx-target={ "#row-" + it.ID }
+			hx-swap="outerHTML"
+			hx-include={ "closest div" }
+		/>
+		<span class="text-slate-500">$</span>
+		<input
+			name="price"
+			value={ formatPrice(it.Price) }
+			class="w-20 border border-slate-300 rounded px-2 py-1 text-right"
+			hx-patch={ "/lobby/" + lobbyID + "/items/" + it.ID }
+			hx-trigger="change"
+			hx-target={ "#row-" + it.ID }
+			hx-swap="outerHTML"
+			hx-include={ "closest div" }
+		/>
+		<button
+			class="text-red-600 hover:underline text-sm"
+			hx-delete={ "/lobby/" + lobbyID + "/items/" + it.ID }
+			hx-target={ "#row-" + it.ID }
+			hx-swap="outerHTML"
+		>
+			Delete
+		</button>
+	</div>
+}

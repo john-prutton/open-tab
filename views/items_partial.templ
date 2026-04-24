@@ -1,0 +1,189 @@
+package views
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"go-test/internal/store"
+)
+
+func claimBreakdown(claims map[string]int, members map[string]string) string {
+	parts := make([]string, 0, len(claims))
+	for uid, n := range claims {
+		if n <= 0 {
+			continue
+		}
+		name := members[uid]
+		if name == "" {
+			name = "anon"
+		}
+		if n == 1 {
+			parts = append(parts, name)
+		} else {
+			parts = append(parts, fmt.Sprintf("%s ×%d", name, n))
+		}
+	}
+	sort.Strings(parts)
+	return strings.Join(parts, ", ")
+}
+
+type userTotal struct {
+	UserID   string
+	Nickname string
+	Cents    int
+}
+
+func userTotals(items []*store.Item, members map[string]string) []userTotal {
+	totals := map[string]int{}
+	for _, it := range items {
+		for uid, n := range it.Claims {
+			totals[uid] += n * it.Price
+		}
+	}
+	out := make([]userTotal, 0, len(members))
+	for uid, nick := range members {
+		out = append(out, userTotal{UserID: uid, Nickname: nick, Cents: totals[uid]})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Nickname < out[j].Nickname })
+	return out
+}
+
+func splitByPayment(totals []userTotal, payments map[string]store.Payment) (unpaid, paid []userTotal) {
+	for _, t := range totals {
+		if _, ok := payments[t.UserID]; ok {
+			paid = append(paid, t)
+		} else {
+			unpaid = append(unpaid, t)
+		}
+	}
+	return
+}
+
+templ ItemsPartial(lobbyID, currentUserID string, items []*store.Item, members map[string]string, payments map[string]store.Payment) {
+	<div class="space-y-2">
+		for _, it := range items {
+			@itemRow(lobbyID, currentUserID, it, members)
+		}
+	</div>
+	@totalsSection(lobbyID, currentUserID, items, members, payments)
+}
+
+templ totalsSection(lobbyID, currentUserID string, items []*store.Item, members map[string]string, payments map[string]store.Payment) {
+	{{ unpaid, paid := splitByPayment(userTotals(items, members), payments) }}
+	<div class="mt-6">
+		<h2 class="text-sm font-semibold text-slate-700 mb-2">Running totals</h2>
+		if len(unpaid) == 0 {
+			<p class="text-xs text-slate-500">Everyone's paid up.</p>
+		} else {
+			<ul class="text-sm bg-white rounded border border-slate-200 divide-y divide-slate-100">
+				for _, t := range unpaid {
+					<li class="flex justify-between items-center px-3 py-2">
+						<span class={ templ.KV("font-semibold", t.UserID == currentUserID) }>{ t.Nickname }</span>
+						<span class="flex items-center gap-3">
+							<span class="tabular-nums">${ formatPrice(t.Cents) }</span>
+							if t.UserID == currentUserID {
+								<button
+									class="text-xs bg-emerald-600 text-white px-2 py-1 rounded hover:bg-emerald-700"
+									hx-get={ "/lobby/" + lobbyID + "/pay-form" }
+									hx-target="#pay-form-slot"
+									hx-swap="innerHTML"
+								>Mark paid</button>
+							}
+						</span>
+					</li>
+				}
+			</ul>
+		}
+	</div>
+	if len(paid) > 0 {
+		<div class="mt-4">
+			<h2 class="text-sm font-semibold text-slate-700 mb-2">Paid</h2>
+			<ul class="text-sm bg-white rounded border border-slate-200 divide-y divide-slate-100">
+				for _, t := range paid {
+					{{ p := payments[t.UserID] }}
+					<li class="flex justify-between items-center px-3 py-2">
+						<span class={ templ.KV("font-semibold", t.UserID == currentUserID) }>{ t.Nickname }</span>
+						<span class="flex items-center gap-3">
+							<span class="tabular-nums">
+								${ formatPrice(p.TotalCents) }
+								<span class={ "text-xs", templ.KV("text-slate-500", p.TipCents >= 0), templ.KV("text-rose-600", p.TipCents < 0) }>
+									({ formatTipPct(p) })
+								</span>
+							</span>
+							if t.UserID == currentUserID {
+								<button
+									class="text-xs text-slate-500 hover:underline"
+									hx-post={ "/lobby/" + lobbyID + "/unpay" }
+									hx-target="#items"
+									hx-swap="innerHTML"
+								>Undo</button>
+							}
+						</span>
+					</li>
+				}
+			</ul>
+		</div>
+	}
+}
+
+func formatTipPct(p store.Payment) string {
+	subtotal := p.TotalCents - p.TipCents
+	if subtotal <= 0 {
+		if p.TipCents == 0 {
+			return "no tip"
+		}
+		return "+$" + formatPrice(p.TipCents)
+	}
+	pct := float64(p.TipCents) / float64(subtotal) * 100
+	if p.TipCents < 0 {
+		return fmt.Sprintf("%.1f%% short", pct)
+	}
+	return fmt.Sprintf("%.1f%% tip", pct)
+}
+
+templ itemRow(lobbyID, currentUserID string, it *store.Item, members map[string]string) {
+	<div
+		class={ "bg-white p-3 rounded border transition",
+		templ.KV("border-slate-200", !it.OverClaimed()),
+		templ.KV("border-rose-400 bg-rose-50", it.OverClaimed()),
+		templ.KV("opacity-60", it.Available() <= 0 && it.Claims[currentUserID] == 0) }
+	>
+		<div class="flex items-center justify-between">
+			<div class="flex-1">
+				<div class="font-medium">{ it.Name }</div>
+				<div class="text-xs text-slate-500">
+					${ formatPrice(it.Price) } each ·
+					if it.OverClaimed() {
+						<span class="text-rose-600 font-semibold">
+							{ fmt.Sprintf("%d of %d claimed — over by %d ⚠", it.ClaimedTotal(), it.Quantity, -it.Available()) }
+						</span>
+					} else {
+						<span class={ templ.KV("text-emerald-700", it.Available() > 0), templ.KV("text-slate-500", it.Available() == 0) }>
+							{ fmt.Sprintf("%d of %d available", it.Available(), it.Quantity) }
+						</span>
+					}
+				</div>
+				if len(it.Claims) > 0 {
+					<div class="text-xs text-slate-500 mt-1">Claimed: { claimBreakdown(it.Claims, members) }</div>
+				}
+			</div>
+			<div class="flex items-center gap-2 ml-3">
+				<button
+					class="w-7 h-7 rounded bg-slate-200 hover:bg-slate-300 disabled:opacity-40 disabled:cursor-not-allowed"
+					disabled?={ it.Claims[currentUserID] == 0 }
+					hx-post={ fmt.Sprintf("/lobby/%s/items/%s/claim?delta=-1", lobbyID, it.ID) }
+					hx-target="#items"
+					hx-swap="innerHTML"
+				>−</button>
+				<span class="tabular-nums w-6 text-center font-semibold">{ fmt.Sprintf("%d", it.Claims[currentUserID]) }</span>
+				<button
+					class="w-7 h-7 rounded bg-emerald-600 text-white hover:bg-emerald-700"
+					hx-post={ fmt.Sprintf("/lobby/%s/items/%s/claim?delta=1", lobbyID, it.ID) }
+					hx-target="#items"
+					hx-swap="innerHTML"
+				>+</button>
+			</div>
+		</div>
+	</div>
+}

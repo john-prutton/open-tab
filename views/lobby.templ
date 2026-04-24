@@ -1,0 +1,47 @@
+package views
+
+import "go-test/internal/store"
+
+templ Join(lobbyID string) {
+	@Layout("Join lobby") {
+		<h1 class="text-2xl font-bold mb-2">Join the lobby</h1>
+		<p class="text-slate-600 mb-4">Pick a nickname to show up on items you claim.</p>
+		<form action={ templ.SafeURL("/lobby/" + lobbyID + "/join") } method="post" class="bg-white p-6 rounded-lg shadow-sm border border-slate-200 space-y-4">
+			<div>
+				<label class="block text-sm font-medium mb-1" for="nickname">Nickname</label>
+				<input id="nickname" name="nickname" type="text" required class="w-full border border-slate-300 rounded px-3 py-2"/>
+			</div>
+			<button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700">Join</button>
+		</form>
+	}
+}
+
+templ Lobby(lobbyID, currentUserID string, isHost bool, items []*store.Item, members map[string]string, payments map[string]store.Payment) {
+	@Layout("Lobby") {
+		<div class="flex items-start justify-between mb-4">
+			<div>
+				<h1 class="text-2xl font-bold">Lobby</h1>
+				<p class="text-xs text-slate-500 break-all">Share this page URL with others.</p>
+			</div>
+			if isHost {
+				<a href={ templ.SafeURL("/lobby/" + lobbyID + "/edit") } class="text-sm bg-slate-800 text-white px-3 py-1 rounded hover:bg-slate-700">
+					Edit items
+				</a>
+			}
+		</div>
+		<div id="pay-form-slot"></div>
+		<div
+			hx-ext="sse"
+			sse-connect={ "/lobby/" + lobbyID + "/events" }
+		>
+			<div
+				id="items"
+				hx-get={ "/lobby/" + lobbyID + "/items" }
+				hx-trigger="sse:items_updated"
+				hx-swap="innerHTML"
+			>
+				@ItemsPartial(lobbyID, currentUserID, items, members, payments)
+			</div>
+		</div>
+	}
+}

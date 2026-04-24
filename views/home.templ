@@ -1,0 +1,22 @@
+package views
+
+templ Home() {
+	@Layout("Split a receipt") {
+		<h1 class="text-3xl font-bold mb-2">Split a receipt</h1>
+		<p class="text-slate-600 mb-6">Upload a photo of a receipt and open a lobby where friends can claim their items.</p>
+		<form action="/upload" method="post" enctype="multipart/form-data" class="space-y-4 bg-white p-6 rounded-lg shadow-sm border border-slate-200">
+			<div>
+				<label class="block text-sm font-medium mb-1" for="nickname">Your name</label>
+				<input id="nickname" name="nickname" type="text" required class="w-full border border-slate-300 rounded px-3 py-2"/>
+			</div>
+			<div>
+				<label class="block text-sm font-medium mb-1" for="receipt">Receipt photo</label>
+				<input id="receipt" name="receipt" type="file" accept="image/*" required class="w-full"/>
+			</div>
+			<button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700">
+				Upload &amp; create lobby
+			</button>
+		</form>
+		<p class="mt-4 text-xs text-slate-500">Lobbies are ephemeral and vanish on server restart.</p>
+	}
+}

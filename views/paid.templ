@@ -1,0 +1,186 @@
+package views
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"go-test/internal/store"
+)
+
+type userClaimedItem struct {
+	Name     string
+	Qty      int
+	Subtotal int
+}
+
+func itemsClaimedBy(items []*store.Item, userID string) []userClaimedItem {
+	out := []userClaimedItem{}
+	for _, it := range items {
+		if n := it.Claims[userID]; n > 0 {
+			out = append(out, userClaimedItem{Name: it.Name, Qty: n, Subtotal: n * it.Price})
+		}
+	}
+	return out
+}
+
+func otherPaidIDsSorted(payments map[string]store.Payment, currentUserID string, members map[string]string) []string {
+	ids := []string{}
+	for uid := range payments {
+		if uid != currentUserID {
+			ids = append(ids, uid)
+		}
+	}
+	sort.Slice(ids, func(i, j int) bool { return members[ids[i]] < members[ids[j]] })
+	return ids
+}
+
+func pendingNicknames(members map[string]string, payments map[string]store.Payment) []string {
+	out := []string{}
+	for uid, nick := range members {
+		if _, paid := payments[uid]; !paid {
+			out = append(out, nick)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func billTotalCents(items []*store.Item) int {
+	total := 0
+	for _, it := range items {
+		total += it.Price * it.Quantity
+	}
+	return total
+}
+
+func collectedCents(payments map[string]store.Payment) int {
+	total := 0
+	for _, p := range payments {
+		total += p.TotalCents
+	}
+	return total
+}
+
+func progressPct(collected, bill int) int {
+	if bill <= 0 {
+		return 0
+	}
+	p := collected * 100 / bill
+	if p > 100 {
+		p = 100
+	}
+	return p
+}
+
+templ Paid(lobbyID, currentUserID string, items []*store.Item, members map[string]string, payments map[string]store.Payment) {
+	@Layout("Paid up") {
+		<div hx-ext="sse" sse-connect={ "/lobby/" + lobbyID + "/events" }>
+			<div
+				id="paid-summary"
+				hx-get={ "/lobby/" + lobbyID + "/paid-summary" }
+				hx-trigger="sse:items_updated"
+				hx-swap="innerHTML"
+			>
+				@PaidSummary(lobbyID, currentUserID, items, members, payments)
+			</div>
+		</div>
+	}
+}
+
+templ PaidSummary(lobbyID, currentUserID string, items []*store.Item, members map[string]string, payments map[string]store.Payment) {
+	{{ myPayment, iPaid := payments[currentUserID] }}
+	if !iPaid {
+		<p class="text-sm text-rose-600">
+			You're no longer marked as paid.
+			<a href={ templ.SafeURL("/lobby/" + lobbyID) } class="underline">Return to lobby</a>
+		</p>
+	} else {
+		<div class="space-y-5">
+			<div class="bg-white p-6 rounded-lg border border-emerald-300 text-center">
+				<h1 class="text-xl font-bold text-emerald-700 mb-1">You're paid up ✓</h1>
+				<div class="text-3xl font-bold tabular-nums">${ formatPrice(myPayment.TotalCents) }</div>
+				<div class="text-sm text-slate-500">({ formatTipPct(myPayment) })</div>
+			</div>
+			@billProgress(items, payments)
+			@paidUserBlock(items, currentUserID, "Your items", myPayment, true)
+			{{ others := otherPaidIDsSorted(payments, currentUserID, members) }}
+			if len(others) > 0 {
+				<div>
+					<h2 class="text-sm font-semibold text-slate-700 mb-2">
+						Paid by others ({ fmt.Sprintf("%d", len(others)) })
+					</h2>
+					<div class="space-y-2">
+						for _, uid := range others {
+							@paidUserBlock(items, uid, members[uid], payments[uid], false)
+						}
+					</div>
+				</div>
+			}
+			{{ pending := pendingNicknames(members, payments) }}
+			if len(pending) > 0 {
+				<p class="text-sm text-slate-600">
+					<span class="font-semibold">Still waiting:</span> { strings.Join(pending, ", ") }
+				</p>
+			} else {
+				<p class="text-sm text-emerald-700 font-semibold">Everyone has paid.</p>
+			}
+			<form hx-post={ "/lobby/" + lobbyID + "/unpay" } class="mt-4">
+				<button class="text-sm text-slate-500 hover:underline">Undo payment</button>
+			</form>
+		</div>
+	}
+}
+
+templ billProgress(items []*store.Item, payments map[string]store.Payment) {
+	{{ bill := billTotalCents(items) }}
+	{{ collected := collectedCents(payments) }}
+	<div class="bg-white p-4 rounded border border-slate-200">
+		<div class="flex justify-between text-sm mb-2">
+			<span class="font-semibold">Bill progress</span>
+			<span class="tabular-nums">
+				${ formatPrice(collected) } <span class="text-slate-400">/</span> ${ formatPrice(bill) }
+			</span>
+		</div>
+		<div class="h-2 bg-slate-200 rounded overflow-hidden">
+			<div
+				class={ "h-full transition-all", templ.KV("bg-emerald-500", collected >= bill), templ.KV("bg-indigo-500", collected < bill) }
+				style={ fmt.Sprintf("width:%d%%", progressPct(collected, bill)) }
+			></div>
+		</div>
+		if collected < bill {
+			<p class="text-xs text-slate-500 mt-2">${ formatPrice(bill - collected) } outstanding</p>
+		} else if collected > bill {
+			<p class="text-xs text-emerald-700 mt-2">{ fmt.Sprintf("+%.1f%% tip", float64(collected-bill)/float64(bill)*100) }</p>
+		} else {
+			<p class="text-xs text-emerald-700 mt-2">Bill covered.</p>
+		}
+	</div>
+}
+
+templ paidUserBlock(items []*store.Item, userID, heading string, payment store.Payment, isSelf bool) {
+	{{ userItems := itemsClaimedBy(items, userID) }}
+	<div class="bg-white p-4 rounded border border-slate-200">
+		<div class="flex justify-between items-start mb-2 gap-3">
+			<div class="font-semibold">{ heading }</div>
+			if !isSelf {
+				<div class="text-sm tabular-nums text-right">
+					<div>${ formatPrice(payment.TotalCents) }</div>
+					<div class="text-xs text-slate-500">({ formatTipPct(payment) })</div>
+				</div>
+			}
+		</div>
+		if len(userItems) == 0 {
+			<p class="text-xs text-slate-500">No items claimed.</p>
+		} else {
+			<ul class="text-sm divide-y divide-slate-100">
+				for _, ci := range userItems {
+					<li class="flex justify-between py-1">
+						<span>{ ci.Name } <span class="text-slate-400">×{ fmt.Sprintf("%d", ci.Qty) }</span></span>
+						<span class="tabular-nums">${ formatPrice(ci.Subtotal) }</span>
+					</li>
+				}
+			</ul>
+		}
+	</div>
+}
