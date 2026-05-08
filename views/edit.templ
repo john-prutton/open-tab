@@ -48,48 +48,52 @@ templ Edit(lobbyID string, items []*store.Item, open bool) {
 }
 
 templ EditRow(lobbyID string, it *store.Item) {
-	<div id={ "row-" + it.ID } class="flex gap-2 items-center bg-white p-3 rounded border border-slate-200">
-		<input
-			name="name"
-			value={ it.Name }
-			class="flex-1 border border-slate-300 rounded px-2 py-1"
-			hx-patch={ "/lobby/" + lobbyID + "/items/" + it.ID }
-			hx-trigger="change"
-			hx-target={ "#row-" + it.ID }
-			hx-swap="outerHTML"
-			hx-include={ "closest div" }
-		/>
-		<label class="text-xs text-slate-500">qty</label>
-		<input
-			name="quantity"
-			type="number"
-			min="1"
-			value={ strconv.Itoa(it.Quantity) }
-			class="w-16 border border-slate-300 rounded px-2 py-1 text-right"
-			hx-patch={ "/lobby/" + lobbyID + "/items/" + it.ID }
-			hx-trigger="change"
-			hx-target={ "#row-" + it.ID }
-			hx-swap="outerHTML"
-			hx-include={ "closest div" }
-		/>
-		<span class="text-slate-500">$</span>
-		<input
-			name="price"
-			value={ formatPrice(it.Price) }
-			class="w-20 border border-slate-300 rounded px-2 py-1 text-right"
-			hx-patch={ "/lobby/" + lobbyID + "/items/" + it.ID }
-			hx-trigger="change"
-			hx-target={ "#row-" + it.ID }
-			hx-swap="outerHTML"
-			hx-include={ "closest div" }
-		/>
-		<button
-			class="text-red-600 hover:underline text-sm"
-			hx-delete={ "/lobby/" + lobbyID + "/items/" + it.ID }
-			hx-target={ "#row-" + it.ID }
-			hx-swap="outerHTML"
-		>
-			Delete
-		</button>
+	<div id={ "row-" + it.ID } class="bg-white p-3 rounded border border-slate-200">
+		<div class="flex gap-2 items-center">
+			<input
+				name="name"
+				value={ it.Name }
+				class="flex-1 border border-slate-300 rounded px-2 py-1"
+				hx-patch={ "/lobby/" + lobbyID + "/items/" + it.ID }
+				hx-trigger="change"
+				hx-target={ "#row-" + it.ID }
+				hx-swap="outerHTML"
+				hx-include={ "closest div" }
+			/>
+			<button
+				class="text-red-500 hover:text-red-700 text-xl leading-none px-1"
+				hx-delete={ "/lobby/" + lobbyID + "/items/" + it.ID }
+				hx-target={ "#row-" + it.ID }
+				hx-swap="outerHTML"
+			>
+				&times;
+			</button>
+		</div>
+		<div class="flex gap-2 items-center mt-2">
+			<label class="text-xs text-slate-500">qty</label>
+			<input
+				name="quantity"
+				type="number"
+				min="1"
+				value={ strconv.Itoa(it.Quantity) }
+				class="w-16 border border-slate-300 rounded px-2 py-1 text-right"
+				hx-patch={ "/lobby/" + lobbyID + "/items/" + it.ID }
+				hx-trigger="change"
+				hx-target={ "#row-" + it.ID }
+				hx-swap="outerHTML"
+				hx-include={ "closest div" }
+			/>
+			<span class="text-slate-500">$</span>
+			<input
+				name="price"
+				value={ formatPrice(it.Price) }
+				class="w-20 border border-slate-300 rounded px-2 py-1 text-right"
+				hx-patch={ "/lobby/" + lobbyID + "/items/" + it.ID }
+				hx-trigger="change"
+				hx-target={ "#row-" + it.ID }
+				hx-swap="outerHTML"
+				hx-include={ "closest div" }
+			/>
+		</div>
 	</div>
 }
