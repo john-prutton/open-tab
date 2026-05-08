@@ -60,6 +60,17 @@ func splitByPayment(totals []userTotal, payments map[string]store.Payment) (unpa
 	return
 }
 
+func splitMyTotal(totals []userTotal, currentUserID string) (mine *userTotal, others []userTotal) {
+	for i := range totals {
+		if totals[i].UserID == currentUserID {
+			mine = &totals[i]
+		} else {
+			others = append(others, totals[i])
+		}
+	}
+	return
+}
+
 templ ItemsPartial(lobbyID, currentUserID string, items []*store.Item, members map[string]string, payments map[string]store.Payment) {
 	<div class="space-y-2">
 		for _, it := range items {
@@ -71,26 +82,35 @@ templ ItemsPartial(lobbyID, currentUserID string, items []*store.Item, members m
 
 templ totalsSection(lobbyID, currentUserID string, items []*store.Item, members map[string]string, payments map[string]store.Payment) {
 	{{ unpaid, paid := splitByPayment(userTotals(items, members), payments) }}
+	{{ myTotal, otherUnpaid := splitMyTotal(unpaid, currentUserID) }}
 	<div class="mt-6">
 		<h2 class="text-sm font-semibold text-slate-700 mb-2">Running totals</h2>
-		if len(unpaid) == 0 {
+		if myTotal == nil && len(otherUnpaid) == 0 {
 			<p class="text-xs text-slate-500">Everyone's paid up.</p>
-		} else {
+		}
+		if myTotal != nil {
 			<ul class="text-sm bg-white rounded border border-slate-200 divide-y divide-slate-100">
-				for _, t := range unpaid {
+				<li class="flex justify-between items-center px-3 py-2">
+					<span class="font-semibold">{ myTotal.Nickname } (you)</span>
+					<span class="flex items-center gap-3">
+						<span class="tabular-nums">${ formatPrice(myTotal.Cents) }</span>
+						<button
+							class="text-xs bg-emerald-600 text-white px-2 py-1 rounded hover:bg-emerald-700"
+							hx-get={ "/lobby/" + lobbyID + "/pay-form" }
+							hx-target="#pay-form-slot"
+							hx-swap="innerHTML"
+						>Mark paid</button>
+					</span>
+				</li>
+			</ul>
+			<div id="pay-form-slot"></div>
+		}
+		if len(otherUnpaid) > 0 {
+			<ul class={ "text-sm bg-white rounded border border-slate-200 divide-y divide-slate-100", templ.KV("mt-3", myTotal != nil) }>
+				for _, t := range otherUnpaid {
 					<li class="flex justify-between items-center px-3 py-2">
-						<span class={ templ.KV("font-semibold", t.UserID == currentUserID) }>{ t.Nickname }</span>
-						<span class="flex items-center gap-3">
-							<span class="tabular-nums">${ formatPrice(t.Cents) }</span>
-							if t.UserID == currentUserID {
-								<button
-									class="text-xs bg-emerald-600 text-white px-2 py-1 rounded hover:bg-emerald-700"
-									hx-get={ "/lobby/" + lobbyID + "/pay-form" }
-									hx-target="#pay-form-slot"
-									hx-swap="innerHTML"
-								>Mark paid</button>
-							}
-						</span>
+						<span>{ t.Nickname }</span>
+						<span class="tabular-nums text-slate-600">${ formatPrice(t.Cents) }</span>
 					</li>
 				}
 			</ul>

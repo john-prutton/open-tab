@@ -29,7 +29,6 @@ templ Lobby(lobbyID, currentUserID string, isHost bool, items []*store.Item, mem
 				</a>
 			}
 		</div>
-		<div id="pay-form-slot"></div>
 		<div
 			hx-ext="sse"
 			sse-connect={ "/lobby/" + lobbyID + "/events" }
