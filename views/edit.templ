@@ -58,7 +58,7 @@ templ EditRow(lobbyID string, it *store.Item) {
 				hx-trigger="change"
 				hx-target={ "#row-" + it.ID }
 				hx-swap="outerHTML"
-				hx-include={ "closest div" }
+				hx-include={ "#row-" + it.ID }
 			/>
 			<button
 				class="text-red-500 hover:text-red-700 text-xl leading-none px-1"
@@ -81,7 +81,7 @@ templ EditRow(lobbyID string, it *store.Item) {
 				hx-trigger="change"
 				hx-target={ "#row-" + it.ID }
 				hx-swap="outerHTML"
-				hx-include={ "closest div" }
+				hx-include={ "#row-" + it.ID }
 			/>
 			<span class="text-slate-500">$</span>
 			<input
@@ -92,8 +92,16 @@ templ EditRow(lobbyID string, it *store.Item) {
 				hx-trigger="change"
 				hx-target={ "#row-" + it.ID }
 				hx-swap="outerHTML"
-				hx-include={ "closest div" }
+				hx-include={ "#row-" + it.ID }
 			/>
+			<button
+				class="text-xs text-indigo-500 hover:text-indigo-700 px-1 whitespace-nowrap"
+				title="Divide price by qty so each person pays their share"
+				hx-post={ "/lobby/" + lobbyID + "/items/" + it.ID + "/split" }
+				hx-target={ "#row-" + it.ID }
+				hx-swap="outerHTML"
+				hx-include="closest div"
+			>÷ split</button>
 		</div>
 	</div>
 }

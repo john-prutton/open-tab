@@ -150,6 +150,22 @@ func (l *Lobby) UpdateItem(itemID, name string, price, quantity int) bool {
 	return false
 }
 
+func (l *Lobby) SplitItem(itemID string, quantity int) bool {
+	if quantity < 2 {
+		return false
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, it := range l.Items {
+		if it.ID == itemID {
+			it.Price = (it.Price + quantity/2) / quantity
+			it.Quantity = quantity
+			return true
+		}
+	}
+	return false
+}
+
 func (l *Lobby) DeleteItem(itemID string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()

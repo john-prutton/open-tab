@@ -103,6 +103,30 @@ func (a *App) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (a *App) SplitItem(w http.ResponseWriter, r *http.Request) {
+	lobby, ok := a.requireHost(w, r)
+	if !ok {
+		return
+	}
+	itemID := r.PathValue("itemID")
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad form", http.StatusBadRequest)
+		return
+	}
+	quantity, _ := strconv.Atoi(r.FormValue("quantity"))
+	if !lobby.SplitItem(itemID, quantity) {
+		http.NotFound(w, r)
+		return
+	}
+	lobby.Broadcast(store.Event{Kind: "items_updated"})
+	for _, it := range lobby.SnapshotItems() {
+		if it.ID == itemID {
+			views.EditRow(lobby.ID, it).Render(r.Context(), w)
+			return
+		}
+	}
+}
+
 func (a *App) DeleteItem(w http.ResponseWriter, r *http.Request) {
 	lobby, ok := a.requireHost(w, r)
 	if !ok {

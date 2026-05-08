@@ -19,6 +19,7 @@ func main() {
 	mux.HandleFunc("POST /lobby/{id}/items", app.AddItem)
 	mux.HandleFunc("PATCH /lobby/{id}/items/{itemID}", app.UpdateItem)
 	mux.HandleFunc("DELETE /lobby/{id}/items/{itemID}", app.DeleteItem)
+	mux.HandleFunc("POST /lobby/{id}/items/{itemID}/split", app.SplitItem)
 	mux.HandleFunc("POST /lobby/{id}/open", app.OpenLobby)
 
 	mux.HandleFunc("GET /lobby/{id}", app.LobbyPage)
